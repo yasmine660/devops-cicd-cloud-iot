@@ -1,3 +1,4 @@
+
 name: iot-sensor-dashboard
 
 services:
@@ -18,8 +19,18 @@ services:
 
   emqx:
     image: emqx/emqx:5.9.3
+    ports:
+      - "18083:18083"
     environment:
-      EMQX_AUTHENTICATION: "[]"
+      EMQX_LISTENERS__SSL__DEFAULT__BIND: "0.0.0.0:8883"
+      EMQX_LISTENERS__SSL__DEFAULT__SSL_OPTIONS__CACERTFILE: "/opt/emqx/etc/certs/ca.crt"
+      EMQX_LISTENERS__SSL__DEFAULT__SSL_OPTIONS__CERTFILE: "/opt/emqx/etc/certs/server.crt"
+      EMQX_LISTENERS__SSL__DEFAULT__SSL_OPTIONS__KEYFILE: "/opt/emqx/etc/certs/server-emqx.key"
+      EMQX_LISTENERS__SSL__DEFAULT__SSL_OPTIONS__VERIFY: "verify_none"
+    volumes:
+      - ./certs/ca.crt:/opt/emqx/etc/certs/ca.crt:ro
+      - ./certs/server.crt:/opt/emqx/etc/certs/server.crt:ro
+      - ./certs/server-emqx.key:/opt/emqx/etc/certs/server-emqx.key:ro
     healthcheck:
       test: ["CMD", "/opt/emqx/bin/emqx", "ctl", "status"]
       interval: 5s
@@ -34,9 +45,14 @@ services:
       dockerfile: backend/Dockerfile
     environment:
       DATABASE_URL: "postgresql://${POSTGRES_USER:?Set POSTGRES_USER in .env}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:?Set POSTGRES_DB in .env}"
-      MQTT_URL: mqtt://emqx:1883
+      MQTT_URL: mqtts://emqx:8883
+      MQTT_USERNAME: ${MQTT_USERNAME:?Set MQTT_USERNAME in .env}
+      MQTT_PASSWORD: ${MQTT_PASSWORD:?Set MQTT_PASSWORD in .env}
+      MQTT_CA_CERT: /certs/ca.crt
       AUTH0_DOMAIN: ${VITE_AUTH0_DOMAIN:?Set VITE_AUTH0_DOMAIN in .env}
       AUTH0_AUDIENCE: ${VITE_AUTH0_AUDIENCE:?Set VITE_AUTH0_AUDIENCE in .env}
+    volumes:
+      - ./certs/ca.crt:/certs/ca.crt:ro
     ports:
       - "9000:9000"
     depends_on:
@@ -46,12 +62,7 @@ services:
         condition: service_healthy
     healthcheck:
       test:
-        [
-          "CMD",
-          "node",
-          "-e",
-          "fetch('http://localhost:9000/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))",
-        ]
+        ["CMD", "node", "-e", "fetch('http://localhost:9000/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
       interval: 5s
       timeout: 5s
       retries: 12
@@ -62,8 +73,13 @@ services:
     build:
       context: ./simulator
       dockerfile: Dockerfile
+    environment:
+      MQTT_SIMULATOR_USERNAME: ${MQTT_SIMULATOR_USERNAME:?Set MQTT_SIMULATOR_USERNAME in .env}
+      MQTT_SIMULATOR_PASSWORD: ${MQTT_SIMULATOR_PASSWORD:?Set MQTT_SIMULATOR_PASSWORD in .env}
+    volumes:
+      - ./certs/ca.crt:/certs/ca.crt:ro
     depends_on:
-      backend:
+      emqx:
         condition: service_healthy
     restart: unless-stopped
 
@@ -82,12 +98,7 @@ services:
         condition: service_healthy
     healthcheck:
       test:
-        [
-          "CMD",
-          "node",
-          "-e",
-          "fetch('http://localhost:3000').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))",
-        ]
+        ["CMD", "node", "-e", "fetch('http://localhost:3000').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
       interval: 10s
       timeout: 5s
       retries: 6

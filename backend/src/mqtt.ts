@@ -1,3 +1,5 @@
+
+import { readFileSync } from 'node:fs'
 import { connect, type IClientOptions, type MqttClient } from 'mqtt'
 import { persistRealtimeEvent } from './database.js'
 import type { RealtimeEvent } from './realtime.js'
@@ -65,9 +67,21 @@ function eventMatchesTopic(event: RealtimeEvent, topic: TelemetryTopic): boolean
 }
 
 export function startMqtt(): MqttClient {
-  const mqttUrl = process.env.MQTT_URL ?? 'mqtt://localhost:1883'
+  const mqttUrl = process.env.MQTT_URL ?? 'mqtts://emqx:8883'
+  const username = process.env.MQTT_USERNAME
+  const password = process.env.MQTT_PASSWORD
+  const caPath = process.env.MQTT_CA_CERT ?? '/certs/ca.crt'
+
+  if (!username || !password) {
+    throw new Error('MQTT_USERNAME and MQTT_PASSWORD must be configured')
+  }
+
   const options: IClientOptions = {
     clientId: 'iot-dashboard-backend',
+    username,
+    password,
+    ca: readFileSync(caPath),
+    rejectUnauthorized: true,
     clean: true,
     reconnectPeriod: 1_000,
     connectTimeout: 10_000,
@@ -89,7 +103,7 @@ export function startMqtt(): MqttClient {
         console.error('Failed to subscribe to MQTT telemetry topics', error)
         return
       }
-      console.log(`MQTT connected to ${mqttUrl}; subscribed to ${topics.join(', ')}`)
+      console.log(`MQTT connected securely to ${mqttUrl}; subscribed to ${topics.join(', ')}`)
     })
   })
 

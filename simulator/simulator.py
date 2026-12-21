@@ -1,11 +1,14 @@
+
 """Publish simulated IoT telemetry to the local EMQX broker."""
 
 from __future__ import annotations
 
 import json
 import logging
+import os
 import random
 import signal
+import ssl
 import threading
 import uuid
 from datetime import datetime, timezone
@@ -21,7 +24,12 @@ logging.basicConfig(
 LOGGER = logging.getLogger("iot-simulator")
 
 MQTT_HOST = "emqx"
-MQTT_PORT = 1883
+MQTT_PORT = 8883
+
+# MQTT credentials from environment variables
+MQTT_USERNAME = os.getenv("MQTT_SIMULATOR_USERNAME")
+MQTT_PASSWORD = os.getenv("MQTT_SIMULATOR_PASSWORD")
+
 MQTT_CLIENT_ID = "iot-dashboard-simulator"
 TOPIC_PREFIX = "iot"
 NETWORK_ID = 1
@@ -53,11 +61,15 @@ def event(event_type: str, data: dict[str, Any]) -> dict[str, Any]:
 
 
 def publish(client: mqtt.Client, topic: str, payload: dict[str, Any]) -> None:
-    result = client.publish(topic, json.dumps(
-        payload, separators=(",", ":")), qos=1)
+    result = client.publish(
+        topic,
+        json.dumps(payload, separators=(",", ":")),
+        qos=1,
+    )
     if result.rc != mqtt.MQTT_ERR_SUCCESS:
         raise RuntimeError(
-            f"MQTT publish failed for {topic!r}: rc={result.rc}")
+            f"MQTT publish failed for {topic!r}: rc={result.rc}"
+        )
 
 
 def on_connect(
@@ -69,7 +81,11 @@ def on_connect(
 ) -> None:
     if reason_code == 0:
         connected_event.set()
-        LOGGER.info("Connected to MQTT broker at %s:%s", MQTT_HOST, MQTT_PORT)
+        LOGGER.info(
+            "Connected to MQTT broker at %s:%s",
+            MQTT_HOST,
+            MQTT_PORT,
+        )
     else:
         connected_event.clear()
         LOGGER.error("MQTT connection rejected: %s", reason_code)
@@ -85,7 +101,9 @@ def on_disconnect(
     connected_event.clear()
     if not stop_event.is_set():
         LOGGER.warning(
-            "MQTT disconnected (%s); the client will reconnect", reason_code)
+            "MQTT disconnected (%s); the client will reconnect",
+            reason_code,
+        )
 
 
 def request_stop(_signum: int, _frame: Any) -> None:
@@ -93,7 +111,11 @@ def request_stop(_signum: int, _frame: Any) -> None:
 
 
 def main() -> None:
+    if not MQTT_USERNAME or not MQTT_PASSWORD:
+        raise RuntimeError("MQTT simulator credentials are missing")
+
     rng = random.SystemRandom()
+
     signal.signal(signal.SIGTERM, request_stop)
     signal.signal(signal.SIGINT, request_stop)
 
@@ -102,9 +124,19 @@ def main() -> None:
         client_id=MQTT_CLIENT_ID,
         protocol=mqtt.MQTTv5,
     )
+
+    client.username_pw_set(MQTT_USERNAME, MQTT_PASSWORD)
+
+    client.tls_set(
+        ca_certs="/certs/ca.crt",
+        cert_reqs=ssl.CERT_REQUIRED,
+        tls_version=ssl.PROTOCOL_TLS_CLIENT,
+    )
+
     client.reconnect_delay_set(min_delay=1, max_delay=30)
     client.on_connect = on_connect
     client.on_disconnect = on_disconnect
+
     client.connect_async(MQTT_HOST, MQTT_PORT, keepalive=30)
     client.loop_start()
 
@@ -117,14 +149,23 @@ def main() -> None:
                 continue
 
             timestamp = now_iso()
+
             temperature = clamp(
-                temperature + rng.uniform(-0.12, 0.12), 18.0, 32.0)
-            humidity = clamp(humidity + rng.uniform(-0.8, 0.8), 30.0, 80.0)
+                temperature + rng.uniform(-0.12, 0.12),
+                18.0,
+                32.0,
+            )
+            humidity = clamp(
+                humidity + rng.uniform(-0.8, 0.8),
+                30.0,
+                80.0,
+            )
 
             readings_topic = (
                 f"{TOPIC_PREFIX}/networks/{NETWORK_ID}/sensors/"
                 f"{BATHROOM_SENSOR_ID}/readings"
             )
+
             publish(
                 client,
                 readings_topic,
@@ -140,6 +181,7 @@ def main() -> None:
                     },
                 ),
             )
+
             publish(
                 client,
                 readings_topic,
@@ -156,7 +198,12 @@ def main() -> None:
                 ),
             )
 
-            activity_value = clamp(rng.betavariate(1.2, 5.0), 0.0, 1.0)
+            activity_value = clamp(
+                rng.betavariate(1.2, 5.0),
+                0.0,
+                1.0,
+            )
+
             publish(
                 client,
                 f"{TOPIC_PREFIX}/networks/{NETWORK_ID}/activity",
@@ -194,7 +241,9 @@ def main() -> None:
                 humidity,
                 activity_value,
             )
+
             stop_event.wait(INTERVAL_SECONDS)
+
     finally:
         client.disconnect()
         client.loop_stop()

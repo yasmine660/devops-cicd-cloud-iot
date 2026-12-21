@@ -32,3 +32,12 @@ test-results/
 .env
 .env.*
 !.env.example
+
+# Local TLS certificates and private keys
+certs/
+*.key
+*.csr
+*.srl
+
+# Local backup files
+*.backup
