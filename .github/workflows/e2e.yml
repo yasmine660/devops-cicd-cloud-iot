@@ -15,7 +15,9 @@ jobs:
   e2e:
     name: Chromium
     runs-on: self-hosted
-    timeout-minutes: 15
+   container:
+     image: mcr.microsoft.com/playwright:v1.59.1-noble
+     timeout-minutes: 15
 
     steps:
       - name: Check out repository
@@ -37,8 +39,7 @@ jobs:
           npm ci --prefix packages/api-contract
           npm ci --prefix frontend
 
-      - name: Install Chromium
-        run: npx playwright install --with-deps chromium
+
 
       - name: Run end-to-end tests
         run: npm run e2e
