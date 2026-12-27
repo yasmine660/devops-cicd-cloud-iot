@@ -68,5 +68,8 @@ jobs:
 
       - name: Deploy application
         run: |
+          cp /home/hajar/devops-cicd-cloud-iot/devops-cicd-cloud-iot-main/ .env .env
+          mkdir -p certs
+          cp -a /home/hajar/devops-cicd-cloud-iot/devops-cicd-cloud-iot-main/certs/. certs/
           docker compose up -d --build --remove-orphans
           docker compose ps
