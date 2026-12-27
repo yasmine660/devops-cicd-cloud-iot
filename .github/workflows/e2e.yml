@@ -63,6 +63,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+
+      - name: Deploy application
         run: |
           docker compose up -d --build --remove-orphans
           docker compose ps
