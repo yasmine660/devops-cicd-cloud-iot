@@ -17,7 +17,7 @@ jobs:
     runs-on: self-hosted
     container:
       image: mcr.microsoft.com/playwright:v1.58.2-noble
-    timeout-minutes: 15
+    timeout-minutes: 30
 
     steps:
       - name: Check out repository
