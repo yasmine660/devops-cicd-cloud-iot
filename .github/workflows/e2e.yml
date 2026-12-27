@@ -55,14 +55,14 @@ jobs:
           name: playwright-report
           path: playwright-report/
           retention-days: 7
-deploy:
-  name: Deploy to Ubuntu VM
-  needs: e2e
-  if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-  runs-on: self-hosted
-  steps:
-    - name: Checkout
-      uses: actions/checkout@v7
-      run: |
-        docker compose up -d --build --remove-orphans
-        docker compose ps
+  deploy:
+    name: Deploy to Ubuntu VM
+    needs: e2e
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: self-hosted
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        run: |
+          docker compose up -d --build --remove-orphans
+          docker compose ps
