@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+export COMPOSE_PARALLEL_LIMIT=1
 cd "$(dirname "$0")/.."
 mode=${1:---check}
 if [[ "$mode" != --check && "$mode" != --deploy ]]; then
