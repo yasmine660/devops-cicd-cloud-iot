@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # IoT Sensor Dashboard
 
 [![E2E Test](https://img.shields.io/github/actions/workflow/status/xjasonlyu/iot-sensor-dashboard/e2e.yml?branch=main&logo=github&label=E2E)](https://github.com/xjasonlyu/iot-sensor-dashboard/actions/workflows/e2e.yml)
@@ -364,7 +363,7 @@ AI assistance was used to review the assignment, compare architectural options,
 scaffold the OpenAPI/TypeScript boundaries, and refine documentation. The
 implementation was kept intentionally small and validated
 with TypeScript builds, API checks, Docker health checks, and browser inspection.
-=======
+## Notes initiales du projet
 Projet DevOps CI/CD pour une application Cloud-IoT
 1. Présentation
 Ce projet vise à mettre en place une infrastructure DevOps CI/CD pour une application IoT afin d'automatiser progressivement les tests, la construction et le déploiement.
@@ -420,4 +419,13 @@ Mettre à jour les cases uniquement lorsque chaque étape est réellement termin
 
 8. Licence et attribution
 Les applications candidates appartiennent à leurs auteurs respectifs. Avant de réutiliser du code, vérifier la licence et respecter les conditions d'attribution. La licence de ce dépôt de projet sera définie par l'équipe et l'encadrant.
->>>>>>> origin/main
+
+## CI/CD et exploitation Ubuntu
+
+Les tests Playwright et la validation Compose tournent sur GitHub. Apres leur succes, un push sur main declenche le deploiement sur le runner Ubuntu.
+
+Le mode --check du script deploy.sh valide Compose et la sante de PostgreSQL et EMQX. Le mode --deploy ne supprime pas les volumes. Il ne fait pas de rollback automatique.
+
+Garder les secrets et certificats sur la VM, hors du depot. Conserver des sauvegardes verifiees avant toute modification.
+
+Demo : montrer le run Actions, la sante des conteneurs et le tableau de bord, sans exposer les secrets.

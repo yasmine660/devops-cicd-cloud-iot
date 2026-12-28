@@ -9,12 +9,12 @@ permissions:
 
 concurrency:
   group: playwright-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   e2e:
     name: Chromium
-    runs-on: self-hosted
+    runs-on: ubuntu-latest
     container:
       image: mcr.microsoft.com/playwright:v1.58.2-noble
     timeout-minutes: 30
@@ -57,19 +57,37 @@ jobs:
           retention-days: 7
   deploy:
     name: Deploy to Ubuntu VM
-    needs: e2e
+    needs: [e2e, compose_config]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: self-hosted
+    concurrency:
+      group: iot-deploy
+      cancel-in-progress: false
     steps:
-      - name: Checkout
-        uses: actions/checkout@v7
+      - uses: actions/checkout@v7
         with:
-          clean: false
-
+          path: deploy-${{ github.run_id }}-${{ github.run_attempt }}
+          persist-credentials: false
       - name: Deploy application
-        run: |
-          cp /home/hajar/devops-cicd-cloud-iot/devops-cicd-cloud-iot-main/ .env .env
-          mkdir -p certs
-          cp -a /home/hajar/devops-cicd-cloud-iot/devops-cicd-cloud-iot-main/certs/. certs/
-          docker compose up -d --build --remove-orphans
-          docker compose ps
+        working-directory: deploy-${{ github.run_id }}-${{ github.run_attempt }}
+        run: bash scripts/deploy.sh --deploy
+
+  compose_config:
+    name: Validate Compose configuration
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Validate with non-secret test values
+        run: docker compose config --quiet
+        env:
+          POSTGRES_DB: ci
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci-only
+          MQTT_USERNAME: ci
+          MQTT_PASSWORD: ci-only
+          MQTT_SIMULATOR_USERNAME: ci
+          MQTT_SIMULATOR_PASSWORD: ci-only
+          VITE_AUTH0_DOMAIN: e2e.invalid
+          VITE_AUTH0_CLIENT_ID: ci-client
+          VITE_AUTH0_AUDIENCE: https://e2e.invalid/api
